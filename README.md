@@ -45,3 +45,13 @@ frontend/   sections/ snippets/ assets/                      Part 1
 backend/    src/ scripts/ postman/                            Part 2
 audit/      src/ public/ scripts/ docs/ (architecture, samples) Part 3
 ```
+
+## Submission material
+| Item | Where |
+|---|---|
+| Part 1 screenshots (all four content types, mobile, metafields) | [frontend/README.md → Screenshots](frontend/README.md#screenshots), [docs/screenshots/](docs/screenshots/) |
+| Part 1 saved template JSON (4 section instances) | [frontend/examples/index.json](frontend/examples/index.json) |
+| Part 2 API docs + Postman collection | [backend/README.md](backend/README.md), [backend/postman/](backend/postman/) |
+| Part 3 demo video (Shopify edit → live dashboard) | [docs/demo/part3-master-logs-demo.mp4](docs/demo/part3-master-logs-demo.mp4) |
+| Part 3 architecture diagram + walkthrough answers | [audit/docs/ARCHITECTURE.md](audit/docs/ARCHITECTURE.md) |
+| Part 3 sample payloads (redacted) | [audit/docs/sample-payloads/](audit/docs/sample-payloads/) |

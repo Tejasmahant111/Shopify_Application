@@ -2,6 +2,8 @@
 
 A working prototype that collects changes from **multiple Shopify stores** and shows them in one dashboard: **which store, what changed, who did it, when (IST), and before/after values** where possible.
 
+**Demo video:** [docs/demo/part3-master-logs-demo.mp4](../docs/demo/part3-master-logs-demo.mp4): a product price edited in Shopify admin appears live in the dashboard with before/after values.
+
 The architecture diagram and the walkthrough answers are in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Real example events are in **[docs/sample-payloads/](docs/sample-payloads/)**.
 
 ## What's implemented
