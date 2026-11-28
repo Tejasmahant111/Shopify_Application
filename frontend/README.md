@@ -51,7 +51,7 @@ When the section is added in the Theme Editor, Shopify saves it in the template'
 },
 "order": ["image_banner", "multipurpose_listing_abc"]
 ```
-`type` points to the section file. The section has a **preset**, so it can be added to any template (home, product, collection, page…), and it can be added more than once.
+A real example saved from the dev store (4 instances, one per content type) is in [`examples/index.json`](examples/index.json). `type` points to the section file. The section has a **preset**, so it can be added to any template (home, product, collection, page…), and it can be added more than once.
 
 ## Missing or unavailable content
 - Unpublished, deleted or empty items are **skipped**.
