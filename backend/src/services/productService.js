@@ -3,10 +3,16 @@
 
 import { shopifyGraphQL } from '../shopify/client.js';
 import { assertNoUserErrors } from '../shopify/userErrors.js';
-import { LIST_PRODUCTS, GET_PRODUCT } from '../graphql/products.js';
-import { PRODUCT_CREATE, PRODUCT_DELETE, VARIANTS_BULK_CREATE, VARIANTS_BULK_UPDATE } from '../graphql/productMutations.js';
+import { LIST_PRODUCTS, GET_PRODUCT, PRODUCT_EXISTS, VARIANTS_BY_ID } from '../graphql/products.js';
+import {
+  PRODUCT_CREATE,
+  PRODUCT_UPDATE,
+  PRODUCT_DELETE,
+  VARIANTS_BULK_CREATE,
+  VARIANTS_BULK_UPDATE,
+} from '../graphql/productMutations.js';
 import { resolveLocationId, setAvailableQuantities } from './inventoryService.js';
-import { notFound } from '../utils/errors.js';
+import { AppError, notFound, unprocessable } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
 
 /** Accepts a numeric ID ("8123456789") or a GID and always returns the GID. */
@@ -93,12 +99,21 @@ export async function getProduct(id) {
   return mapProduct(data.product);
 }
 
-/** Builds the variant fields shared by create and update. */
-function variantFields(v) {
-  const fields = { price: v.price };
+/**
+ * Builds the variant fields shared by create and update. Only fields that were
+ * sent are included, so an update never blanks out something the client omitted.
+ * `track` turns on inventory tracking (needed for stock quantities to matter).
+ */
+function variantFields(v, { track = false } = {}) {
+  const fields = {};
+  if (v.price !== undefined) fields.price = v.price;
   if (v.compareAtPrice !== undefined) fields.compareAtPrice = v.compareAtPrice; // null clears it
-  if (v.sku !== undefined) fields.inventoryItem = { sku: v.sku, tracked: true };
-  else fields.inventoryItem = { tracked: true };
+  if (v.sku !== undefined || track) {
+    fields.inventoryItem = {
+      ...(v.sku !== undefined && { sku: v.sku }),
+      ...(track && { tracked: true }),
+    };
+  }
   return fields;
 }
 
@@ -137,7 +152,7 @@ export async function createProduct(input) {
         productId,
         strategy: 'REMOVE_STANDALONE_VARIANT',
         variants: input.variants.map((v) => ({
-          ...variantFields(v),
+          ...variantFields(v, { track: true }),
           optionValues: Object.entries(v.options).map(([optionName, name]) => ({ optionName, name })),
           inventoryQuantities: [{ locationId, availableQuantity: v.inventoryQuantity ?? 0 }],
         })),
@@ -148,7 +163,7 @@ export async function createProduct(input) {
       const placeholder = productCreate.product.variants.nodes[0];
       const { productVariantsBulkUpdate } = await shopifyGraphQL(VARIANTS_BULK_UPDATE, {
         productId,
-        variants: [{ id: placeholder.id, ...variantFields(v) }],
+        variants: [{ id: placeholder.id, ...variantFields(v, { track: true }) }],
       });
       assertNoUserErrors(productVariantsBulkUpdate, 'productVariantsBulkUpdate');
 
@@ -167,5 +182,101 @@ export async function createProduct(input) {
   }
 
   logger.info('Product created', { productId, variants: input.variants.length, locationId });
+  return getProduct(productId);
+}
+
+export function toVariantGid(id) {
+  return String(id).startsWith('gid://') ? String(id) : `gid://shopify/ProductVariant/${id}`;
+}
+
+const PRODUCT_FIELD_NAMES = ['title', 'vendor', 'productType', 'tags', 'status'];
+
+/**
+ * Updates a product in up to three independent steps:
+ *  1. productUpdate              → title, description, vendor, type, tags, status
+ *  2. productVariantsBulkUpdate  → price, compare-at price, SKU
+ *  3. inventorySetQuantities     → stock at a location (optional compare-and-swap)
+ *
+ * Shopify has no multi-mutation transaction. All input is validated (including
+ * variant ownership) BEFORE the first write; if a later step still fails, the
+ * error lists which steps were already applied so the client can decide what to do.
+ */
+export async function updateProduct(id, input) {
+  const productId = toProductGid(id);
+
+  // --- Pre-flight checks (no writes yet) ---------------------------------------
+  const { product } = await shopifyGraphQL(PRODUCT_EXISTS, { id: productId });
+  if (!product) throw notFound(`Product ${id} not found`);
+
+  const variants = (input.variants ?? []).map((v) => ({ ...v, id: toVariantGid(v.id) }));
+  const inventoryItemByVariant = new Map();
+  const alreadyTracked = new Set();
+  if (variants.length) {
+    const { nodes } = await shopifyGraphQL(VARIANTS_BY_ID, { ids: variants.map((v) => v.id) });
+    const problems = [];
+    variants.forEach((v, i) => {
+      const node = nodes[i];
+      if (!node?.id) problems.push({ field: `variants.${i}.id`, message: `Variant ${v.id} not found` });
+      else if (node.product.id !== productId) {
+        problems.push({ field: `variants.${i}.id`, message: `Variant ${v.id} belongs to a different product` });
+      } else {
+        inventoryItemByVariant.set(v.id, node.inventoryItem.id);
+        if (node.inventoryItem.tracked) alreadyTracked.add(v.id);
+      }
+    });
+    if (problems.length) throw unprocessable('Invalid variants', problems);
+  }
+
+  const stockChanges = variants.filter((v) => v.inventoryQuantity !== undefined);
+  const locationId = stockChanges.length ? await resolveLocationId(input.locationId) : null;
+
+  // --- Writes ---------------------------------------------------------------------
+  const applied = [];
+  try {
+    const productFields = Object.fromEntries(
+      PRODUCT_FIELD_NAMES.filter((k) => input[k] !== undefined).map((k) => [k, input[k]])
+    );
+    if (input.description !== undefined) productFields.descriptionHtml = input.description;
+    if (Object.keys(productFields).length) {
+      const { productUpdate } = await shopifyGraphQL(PRODUCT_UPDATE, { product: { id: productId, ...productFields } });
+      assertNoUserErrors(productUpdate, 'productUpdate');
+      applied.push('productUpdate');
+    }
+
+    const variantUpdates = variants
+      .map((v) => ({
+        id: v.id,
+        // Only switch tracking on if a stock change needs it and it is currently off.
+        ...variantFields(v, { track: v.inventoryQuantity !== undefined && !alreadyTracked.has(v.id) }),
+      }))
+      .filter((v) => Object.keys(v).length > 1); // more than just the id
+    if (variantUpdates.length) {
+      const { productVariantsBulkUpdate } = await shopifyGraphQL(VARIANTS_BULK_UPDATE, {
+        productId,
+        variants: variantUpdates,
+      });
+      assertNoUserErrors(productVariantsBulkUpdate, 'productVariantsBulkUpdate');
+      applied.push('productVariantsBulkUpdate');
+    }
+
+    if (stockChanges.length) {
+      await setAvailableQuantities(
+        stockChanges.map((v) => ({
+          inventoryItemId: inventoryItemByVariant.get(v.id),
+          quantity: v.inventoryQuantity,
+          changeFromQuantity: v.expectedQuantity, // undefined → null → no CAS check
+        })),
+        locationId
+      );
+      applied.push('inventorySetQuantities');
+    }
+  } catch (err) {
+    if (err instanceof AppError && applied.length) {
+      err.details = { appliedSteps: applied, errors: err.details };
+    }
+    throw err;
+  }
+
+  logger.info('Product updated', { productId, steps: applied, locationId });
   return getProduct(productId);
 }

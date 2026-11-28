@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
-import { listProducts, getProduct, createProduct } from '../services/productService.js';
+import { listProducts, getProduct, createProduct, updateProduct } from '../services/productService.js';
 
 export const productsRouter = Router();
 
@@ -132,4 +132,54 @@ const createBody = z
 productsRouter.post('/', validate({ body: createBody }), async (req, res) => {
   const product = await createProduct(req.valid.body);
   res.status(201).location(`/api/products/${product.numericId}`).json({ data: product });
+});
+
+// ---- PUT /api/products/:id ----------------------------------------------------
+// Partial update: only the fields that are sent are changed.
+
+const variantId = z.union([
+  z.number().int().positive(),
+  z.string().regex(/^(\d+|gid:\/\/shopify\/ProductVariant\/\d+)$/, 'must be a numeric variant ID or a ProductVariant GID'),
+]);
+
+const updateBody = z
+  .object({
+    title: z.string().trim().min(1).max(255).optional(),
+    description: z.string().max(65_535).optional(),
+    vendor: z.string().trim().max(255).optional(),
+    productType: z.string().trim().max(255).optional(),
+    tags: z.array(z.string().trim().min(1).max(255)).max(250).optional(), // replaces all tags
+    status: productStatus.optional(),
+    variants: z
+      .array(
+        z
+          .object({
+            id: variantId,
+            price: money.optional(),
+            compareAtPrice: money.nullable().optional(),
+            sku: z.string().trim().max(255).optional(),
+            inventoryQuantity: quantity.optional(),
+            // Optional compare-and-swap: only set stock if it currently equals this.
+            expectedQuantity: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+          })
+          .strict()
+          .refine((v) => Object.keys(v).length > 1, { message: 'variant has nothing to update' })
+          .refine((v) => v.expectedQuantity === undefined || v.inventoryQuantity !== undefined, {
+            message: 'expectedQuantity requires inventoryQuantity',
+            path: ['expectedQuantity'],
+          })
+      )
+      .max(100)
+      .optional(),
+    locationId: locationGid.optional(),
+  })
+  .strict() // unknown fields are an error, not silently ignored
+  .refine((b) => Object.keys(b).some((k) => k !== 'locationId'), { message: 'Request body has nothing to update' })
+  .refine((b) => new Set((b.variants ?? []).map((v) => String(v.id))).size === (b.variants ?? []).length, {
+    message: 'Each variant may appear only once',
+    path: ['variants'],
+  });
+
+productsRouter.put('/:id', validate({ params: idParams, body: updateBody }), async (req, res) => {
+  res.json({ data: await updateProduct(req.valid.params.id, req.valid.body) });
 });

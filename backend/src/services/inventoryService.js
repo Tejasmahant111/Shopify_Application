@@ -5,7 +5,7 @@ import { shopifyGraphQL } from '../shopify/client.js';
 import { assertNoUserErrors } from '../shopify/userErrors.js';
 import { PRIMARY_LOCATION, GET_LOCATION, INVENTORY_ACTIVATE, INVENTORY_SET_QUANTITIES } from '../graphql/inventory.js';
 import { config } from '../config.js';
-import { badRequest } from '../utils/errors.js';
+import { badRequest, conflict } from '../utils/errors.js';
 
 let primaryLocationId = null;
 
@@ -64,6 +64,10 @@ export async function setAvailableQuantities(items, locationId) {
       })),
     },
   });
+  const stale = inventorySetQuantities.userErrors?.filter((e) => e.code === 'CHANGE_FROM_QUANTITY_STALE');
+  if (stale?.length) {
+    throw conflict('Inventory changed since it was read; reload the product and retry', stale);
+  }
   assertNoUserErrors(inventorySetQuantities, 'inventorySetQuantities');
   return inventorySetQuantities.inventoryAdjustmentGroup?.changes ?? [];
 }

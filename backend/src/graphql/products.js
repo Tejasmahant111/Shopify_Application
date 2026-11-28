@@ -86,3 +86,31 @@ export const GET_PRODUCT = /* GraphQL */ `
   }
   ${PRODUCT_FIELDS}
 `;
+
+// Cheap existence check used before an update (costs ~1 point).
+export const PRODUCT_EXISTS = /* GraphQL */ `
+  query ProductExists($id: ID!) {
+    product(id: $id) {
+      id
+    }
+  }
+`;
+
+// Looks up variants by ID regardless of how many variants the product has,
+// so we can (a) check they belong to the product and (b) get their inventory item.
+export const VARIANTS_BY_ID = /* GraphQL */ `
+  query VariantsById($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant {
+        id
+        product {
+          id
+        }
+        inventoryItem {
+          id
+          tracked
+        }
+      }
+    }
+  }
+`;
