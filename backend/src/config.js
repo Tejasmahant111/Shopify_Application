@@ -4,15 +4,19 @@
 
 const env = process.env;
 
-function required(name) {
+/** Returns the value, or null if it is empty or still the .env.example placeholder. */
+function optional(name) {
   const value = env[name]?.trim();
-  if (!value || value.startsWith('your-')) {
-    throw new Error(`Missing required environment variable ${name} (see .env.example)`);
-  }
+  return value && !value.startsWith('your-') ? value : null;
+}
+
+function required(name) {
+  const value = optional(name);
+  if (!value) throw new Error(`Missing required environment variable ${name} (see .env.example)`);
   return value;
 }
 
-const staticToken = env.SHOPIFY_ADMIN_ACCESS_TOKEN?.trim() || null;
+const staticToken = optional('SHOPIFY_ADMIN_ACCESS_TOKEN');
 
 export const config = Object.freeze({
   port: Number(env.PORT) || 3000,
@@ -27,7 +31,8 @@ export const config = Object.freeze({
   clientSecret: staticToken ? env.SHOPIFY_CLIENT_SECRET : required('SHOPIFY_CLIENT_SECRET'),
 
   // Dev Dashboard apps sign webhooks with the app's client secret.
-  webhookSecret: env.SHOPIFY_WEBHOOK_SECRET?.trim() || env.SHOPIFY_CLIENT_SECRET?.trim(),
+  // (A placeholder value must not count as set: that bug made real webhooks fail HMAC.)
+  webhookSecret: optional('SHOPIFY_WEBHOOK_SECRET') ?? optional('SHOPIFY_CLIENT_SECRET'),
 
-  locationId: env.SHOPIFY_LOCATION_ID?.trim() || null,
+  locationId: optional('SHOPIFY_LOCATION_ID'),
 });
