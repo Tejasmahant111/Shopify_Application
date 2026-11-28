@@ -73,3 +73,14 @@ A real example saved from the dev store (4 instances, one per content type) is i
 - Text like "View all" and "Sold out" is English only (not in the theme's translation files).
 - Pages have no built-in image, so the page card image comes from the block setting.
 - No autoplay or pagination dots.
+
+## Screenshots
+| | |
+|---|---|
+| Products (Hydrogen) with the product metafield "Lightweight carbon core" | ![](../docs/screenshots/1-products-metafield.png) |
+| Collections with the collection metafield "Fresh picks for this season" | ![](../docs/screenshots/2-collections.png) |
+| Collections on mobile (swipe, ← disabled at start) | ![](../docs/screenshots/2b-collections-mobile.png) |
+| Blog articles on mobile (date, title, excerpt, image placeholder) | ![](../docs/screenshots/3-blog-mobile.png) |
+| Pages on mobile (About us, Contact) | ![](../docs/screenshots/4-pages-mobile.png) |
+| Products on mobile with arrows | ![](../docs/screenshots/5-mobile-arrows.png) |
+| Theme Editor empty state (no content yet) | ![](../docs/screenshots/6-editor-empty-state.png) |
