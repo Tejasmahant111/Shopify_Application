@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
-import { listProducts, getProduct } from '../services/productService.js';
+import { listProducts, getProduct, createProduct } from '../services/productService.js';
 
 export const productsRouter = Router();
 
@@ -17,7 +17,11 @@ const listQuery = z
     limit: z.coerce.number().int().min(1).max(25).default(10),
     after: z.string().min(1).optional(),
     before: z.string().min(1).optional(),
-    status: z.enum(['active', 'draft', 'archived', 'ACTIVE', 'DRAFT', 'ARCHIVED']).optional(),
+    status: z
+      .string()
+      .transform((s) => s.toUpperCase())
+      .pipe(z.enum(['ACTIVE', 'DRAFT', 'ARCHIVED', 'UNLISTED']))
+      .optional(),
     vendor: z.string().trim().min(1).max(255).optional(),
     productType: z.string().trim().min(1).max(255).optional(),
     search: z.string().trim().min(1).max(255).optional(),
@@ -43,4 +47,89 @@ const idParams = z.object({
 
 productsRouter.get('/:id', validate({ params: idParams }), async (req, res) => {
   res.json({ data: await getProduct(req.valid.params.id) });
+});
+
+// ---- Shared body schemas ------------------------------------------------------
+
+// Money is sent to Shopify as a decimal string. Accept 19.99 or "19.99".
+const money = z
+  .union([z.string(), z.number()])
+  .transform(String)
+  .pipe(z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, 'must be a decimal amount like "19.99"'));
+
+const productStatus = z
+  .string()
+  .transform((s) => s.toUpperCase())
+  .pipe(z.enum(['ACTIVE', 'DRAFT', 'ARCHIVED', 'UNLISTED']));
+
+const locationGid = z.string().regex(/^gid:\/\/shopify\/Location\/\d+$/, 'must be a Location GID');
+const quantity = z.number().int().min(0).max(1_000_000);
+
+// ---- POST /api/products -------------------------------------------------------
+
+const createBody = z
+  .object({
+    title: z.string().trim().min(1).max(255),
+    description: z.string().max(65_535).optional(), // HTML allowed
+    vendor: z.string().trim().max(255).optional(),
+    productType: z.string().trim().max(255).optional(),
+    tags: z.array(z.string().trim().min(1).max(255)).max(250).optional(),
+    status: productStatus.default('DRAFT'), // draft by default: nothing goes live by accident
+    options: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(255),
+          values: z.array(z.string().trim().min(1).max(255)).min(1).max(100),
+        })
+      )
+      .max(3) // Shopify allows at most 3 options per product
+      .optional(),
+    variants: z
+      .array(
+        z.object({
+          options: z.record(z.string(), z.string()).optional(), // { "Size": "M", "Color": "Red" }
+          price: money,
+          compareAtPrice: money.nullable().optional(),
+          sku: z.string().trim().max(255).optional(),
+          inventoryQuantity: quantity.optional(),
+        })
+      )
+      .min(1)
+      .max(100),
+    locationId: locationGid.optional(),
+  })
+  .superRefine((body, ctx) => {
+    const options = body.options ?? [];
+    if (!options.length) {
+      if (body.variants.length !== 1) {
+        ctx.addIssue({ code: 'custom', path: ['variants'], message: 'A product without options must have exactly one variant' });
+      }
+      return;
+    }
+    // Every variant must pick one valid value for every option, and combinations must be unique.
+    const seen = new Set();
+    body.variants.forEach((v, i) => {
+      for (const o of options) {
+        const value = v.options?.[o.name];
+        if (!value || !o.values.includes(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['variants', i, 'options', o.name],
+            message: `must be one of: ${o.values.join(', ')}`,
+          });
+        }
+      }
+      const extra = Object.keys(v.options ?? {}).filter((k) => !options.some((o) => o.name === k));
+      if (extra.length) {
+        ctx.addIssue({ code: 'custom', path: ['variants', i, 'options'], message: `unknown option(s): ${extra.join(', ')}` });
+      }
+      const key = options.map((o) => v.options?.[o.name]).join(' / ');
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', path: ['variants', i], message: `duplicate variant "${key}"` });
+      seen.add(key);
+    });
+  });
+
+productsRouter.post('/', validate({ body: createBody }), async (req, res) => {
+  const product = await createProduct(req.valid.body);
+  res.status(201).location(`/api/products/${product.numericId}`).json({ data: product });
 });

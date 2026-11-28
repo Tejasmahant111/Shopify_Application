@@ -2,8 +2,12 @@
 // call Shopify. Routes never build GraphQL themselves.
 
 import { shopifyGraphQL } from '../shopify/client.js';
+import { assertNoUserErrors } from '../shopify/userErrors.js';
 import { LIST_PRODUCTS, GET_PRODUCT } from '../graphql/products.js';
+import { PRODUCT_CREATE, PRODUCT_DELETE, VARIANTS_BULK_CREATE, VARIANTS_BULK_UPDATE } from '../graphql/productMutations.js';
+import { resolveLocationId, setAvailableQuantities } from './inventoryService.js';
 import { notFound } from '../utils/errors.js';
+import { logger } from '../utils/logger.js';
 
 /** Accepts a numeric ID ("8123456789") or a GID and always returns the GID. */
 export function toProductGid(id) {
@@ -87,4 +91,81 @@ export async function getProduct(id) {
   const data = await shopifyGraphQL(GET_PRODUCT, { id: toProductGid(id) });
   if (!data.product) throw notFound(`Product ${id} not found`);
   return mapProduct(data.product);
+}
+
+/** Builds the variant fields shared by create and update. */
+function variantFields(v) {
+  const fields = { price: v.price };
+  if (v.compareAtPrice !== undefined) fields.compareAtPrice = v.compareAtPrice; // null clears it
+  if (v.sku !== undefined) fields.inventoryItem = { sku: v.sku, tracked: true };
+  else fields.inventoryItem = { tracked: true };
+  return fields;
+}
+
+/**
+ * Creates a product in up to three steps:
+ *  1. productCreate              → product + options (Shopify adds one placeholder variant)
+ *  2a. with options:    productVariantsBulkCreate (REMOVE_STANDALONE_VARIANT) → real variants
+ *                       with price, SKU and initial stock at the location
+ *  2b. without options: productVariantsBulkUpdate on the placeholder variant (price, SKU),
+ *                       then inventorySetQuantities for its stock
+ * If step 2 fails the product from step 1 is deleted, so no half-created product is left.
+ */
+export async function createProduct(input) {
+  const locationId = await resolveLocationId(input.locationId);
+
+  const { productCreate } = await shopifyGraphQL(PRODUCT_CREATE, {
+    product: {
+      title: input.title,
+      descriptionHtml: input.description,
+      vendor: input.vendor,
+      productType: input.productType,
+      tags: input.tags,
+      status: input.status,
+      productOptions: input.options?.map((o) => ({
+        name: o.name,
+        values: o.values.map((name) => ({ name })),
+      })),
+    },
+  });
+  assertNoUserErrors(productCreate, 'productCreate');
+  const productId = productCreate.product.id;
+
+  try {
+    if (input.options?.length) {
+      const { productVariantsBulkCreate } = await shopifyGraphQL(VARIANTS_BULK_CREATE, {
+        productId,
+        strategy: 'REMOVE_STANDALONE_VARIANT',
+        variants: input.variants.map((v) => ({
+          ...variantFields(v),
+          optionValues: Object.entries(v.options).map(([optionName, name]) => ({ optionName, name })),
+          inventoryQuantities: [{ locationId, availableQuantity: v.inventoryQuantity ?? 0 }],
+        })),
+      });
+      assertNoUserErrors(productVariantsBulkCreate, 'productVariantsBulkCreate');
+    } else {
+      const [v] = input.variants;
+      const placeholder = productCreate.product.variants.nodes[0];
+      const { productVariantsBulkUpdate } = await shopifyGraphQL(VARIANTS_BULK_UPDATE, {
+        productId,
+        variants: [{ id: placeholder.id, ...variantFields(v) }],
+      });
+      assertNoUserErrors(productVariantsBulkUpdate, 'productVariantsBulkUpdate');
+
+      await setAvailableQuantities(
+        [{ inventoryItemId: placeholder.inventoryItem.id, quantity: v.inventoryQuantity ?? 0 }],
+        locationId
+      );
+    }
+  } catch (err) {
+    // Compensating action: roll back step 1 so a retry doesn't create a duplicate.
+    logger.warn('Variant setup failed, deleting partially created product', { productId, reason: err.message });
+    await shopifyGraphQL(PRODUCT_DELETE, { input: { id: productId } }).catch((cleanupErr) =>
+      logger.error('Rollback failed, product must be removed manually', { productId, reason: cleanupErr.message })
+    );
+    throw err;
+  }
+
+  logger.info('Product created', { productId, variants: input.variants.length, locationId });
+  return getProduct(productId);
 }
