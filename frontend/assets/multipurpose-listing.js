@@ -89,12 +89,15 @@
       const max = scrollWidth - clientWidth;
       // In RTL scrollLeft runs from 0 to -max, so use the absolute value.
       const position = Math.abs(this.track.scrollLeft);
-      const overflowing = max > 1;
+      // Scroll snapping + the track's small padding can leave the row a few
+      // pixels from the exact edge, so treat anything within EDGE px as "at the edge".
+      const EDGE = 8;
+      const overflowing = max > EDGE;
 
       this.toggleAttribute('data-overflowing', overflowing);
       if (this.nav) this.nav.hidden = !overflowing;
-      if (this.prevButton) this.prevButton.disabled = !overflowing || position <= 1;
-      if (this.nextButton) this.nextButton.disabled = !overflowing || position >= max - 1;
+      if (this.prevButton) this.prevButton.disabled = !overflowing || position <= EDGE;
+      if (this.nextButton) this.nextButton.disabled = !overflowing || position >= max - EDGE;
     }
   }
 
