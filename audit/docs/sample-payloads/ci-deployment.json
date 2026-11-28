@@ -1,0 +1,69 @@
+{
+  "_note": "Real event captured from the development store (product/collection data only, no customer data), and the activity the worker stored for it.",
+  "delivery": {
+    "headers": {
+      "X-Signature-256": "sha256=<redacted>"
+    },
+    "payload": {
+      "deployment_id": "b13c81c0-3109-45b8-a5d1-ad113a7c2de0",
+      "store_domain": "<store>.myshopify.com",
+      "environment": "production",
+      "status": "success",
+      "repository": "acme/storefront-theme",
+      "branch": "main",
+      "commit": {
+        "sha": "654841fc2ddb400a820d8cca28dde89babcdef01",
+        "message": "Add multipurpose listing section",
+        "author": "dev-github-handle"
+      },
+      "previous_commit": "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0",
+      "theme": {
+        "id": 194222915872,
+        "name": "Dawn (production)"
+      },
+      "pipeline": {
+        "name": "GitHub Actions: deploy-theme",
+        "run_id": 1795876190108
+      },
+      "files_changed": [
+        "sections/multipurpose-listing.liquid",
+        "snippets/mpl-card-product.liquid",
+        "assets/multipurpose-listing.js"
+      ],
+      "deployed_at": "2026-11-28T14:29:50.108Z"
+    }
+  },
+  "activity": {
+    "category": "themes_code",
+    "action": "deployed",
+    "resource_type": "theme",
+    "resource_id": "gid://shopify/OnlineStoreTheme/194222915872",
+    "resource_name": "Dawn (production)",
+    "description": "Theme \"Dawn (production)\" deployed from acme/storefront-theme@main (654841f: Add multipurpose listing section)",
+    "actor_type": "deployment",
+    "actor_id": "1795876190108",
+    "actor_name": "GitHub Actions: deploy-theme (commit by dev-github-handle)",
+    "actor_source": "CI/CD webhook (HMAC-signed by pipeline)",
+    "source_surface": "CI/CD pipeline",
+    "changed_fields": [
+      "sections/multipurpose-listing.liquid",
+      "snippets/mpl-card-product.liquid",
+      "assets/multipurpose-listing.js"
+    ],
+    "previous_values": {
+      "commit": "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0"
+    },
+    "updated_values": {
+      "commit": "654841fc2ddb400a820d8cca28dde89babcdef01",
+      "branch": "main",
+      "environment": "production",
+      "files_changed": 3
+    },
+    "diff_status": "not_supplied",
+    "flags": [
+      "outside_deploy_window"
+    ],
+    "event_timestamp_utc": "2026-11-28T14:29:50.108Z",
+    "received_at_utc": "2026-11-28T14:29:50.177Z"
+  }
+}

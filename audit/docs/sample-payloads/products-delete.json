@@ -1,0 +1,48 @@
+{
+  "_note": "Real event captured from the development store (product/collection data only, no customer data), and the activity the worker stored for it.",
+  "delivery": {
+    "headers": {
+      "X-Shopify-Topic": "products/delete",
+      "X-Shopify-Shop-Domain": "<store>.myshopify.com",
+      "X-Shopify-Event-Id": "e57d94ce-9b7b-4f97-835c-12f38b50c05d",
+      "X-Shopify-Triggered-At": "2026-11-28T14:32:18.929749130Z",
+      "X-Shopify-Hmac-Sha256": "<redacted>"
+    },
+    "payload": {
+      "id": 15662999863584
+    }
+  },
+  "activity": {
+    "category": "products",
+    "action": "deleted",
+    "resource_type": "product",
+    "resource_id": "gid://shopify/Product/15662999863584",
+    "resource_name": "Audit Demo - Temporary Lamp",
+    "description": "Product \"Audit Demo - Temporary Lamp\" deleted",
+    "actor_type": "app",
+    "actor_id": null,
+    "actor_name": "Product manager api",
+    "actor_source": "Shopify Events API (destroy at 2026-11-28T14:32:18Z)",
+    "source_surface": "App / Admin API",
+    "changed_fields": null,
+    "previous_values": {
+      "title": "Audit Demo - Temporary Lamp",
+      "status": "draft",
+      "vendor": "Tejas Goods",
+      "product_type": "",
+      "handle": "audit-demo-temporary-lamp",
+      "tags": "audit-demo",
+      "description": "",
+      "variant #68636536832288 title": "Default Title",
+      "variant #68636536832288 price": "1299.00",
+      "variant #68636536832288 compare_at_price": null,
+      "variant #68636536832288 sku": "LAMP-TMP",
+      "variant #68636536832288 inventory_quantity": 3
+    },
+    "updated_values": null,
+    "diff_status": "deleted",
+    "flags": [],
+    "event_timestamp_utc": "2026-11-28T14:32:18.929Z",
+    "received_at_utc": "2026-11-28T14:32:21.338Z"
+  }
+}

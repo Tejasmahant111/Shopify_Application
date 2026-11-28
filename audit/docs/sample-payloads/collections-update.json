@@ -1,0 +1,52 @@
+{
+  "_note": "Real event captured from the development store (product/collection data only, no customer data), and the activity the worker stored for it.",
+  "delivery": {
+    "headers": {
+      "X-Shopify-Topic": "collections/update",
+      "X-Shopify-Shop-Domain": "<store>.myshopify.com",
+      "X-Shopify-Event-Id": "ab7a3d2b-e641-484d-8556-231e9b4ef8f8",
+      "X-Shopify-Triggered-At": "2026-11-28T14:29:49.047521797Z",
+      "X-Shopify-Hmac-Sha256": "<redacted>"
+    },
+    "payload": {
+      "id": 528031351072,
+      "handle": "audit-demo-collection",
+      "title": "Audit Demo Collection (renamed)",
+      "updated_at": "2026-11-28T09:29:48-05:00",
+      "body_html": "<p>Created for the audit demo</p>",
+      "published_at": null,
+      "sort_order": "most-relevant",
+      "template_suffix": null,
+      "published_scope": "web",
+      "admin_graphql_api_id": "gid://shopify/Collection/528031351072"
+    }
+  },
+  "activity": {
+    "category": "collections",
+    "action": "updated",
+    "resource_type": "collection",
+    "resource_id": "gid://shopify/Collection/528031351072",
+    "resource_name": "Audit Demo Collection (renamed)",
+    "description": "Collection \"Audit Demo Collection (renamed)\" updated: title",
+    "actor_type": "unknown",
+    "actor_id": null,
+    "actor_name": null,
+    "actor_source": "Unknown: no matching Shopify Events API entry within ±2 min of the change",
+    "source_surface": "Shopify webhook",
+    "changed_fields": [
+      "title"
+    ],
+    "previous_values": {
+      "title": "Audit Demo Collection"
+    },
+    "updated_values": {
+      "title": "Audit Demo Collection (renamed)"
+    },
+    "diff_status": "full",
+    "flags": [
+      "unknown_actor"
+    ],
+    "event_timestamp_utc": "2026-11-28T14:29:48.000Z",
+    "received_at_utc": "2026-11-28T14:29:51.295Z"
+  }
+}
