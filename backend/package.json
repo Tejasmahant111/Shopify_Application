@@ -10,7 +10,9 @@
   "scripts": {
     "start": "node --env-file=.env src/server.js",
     "dev": "node --watch-path=./src --env-file=.env src/server.js",
-    "check": "node --env-file=.env scripts/check-connection.js"
+    "check": "node --env-file=.env scripts/check-connection.js",
+    "webhook:test": "node --env-file=.env scripts/send-test-webhook.js",
+    "webhook:register": "node --env-file=.env scripts/register-webhook.js"
   },
   "dependencies": {
     "express": "^5.1.0",
