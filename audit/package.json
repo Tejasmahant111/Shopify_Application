@@ -1,0 +1,17 @@
+{
+  "name": "shopify-master-logs",
+  "version": "1.0.0",
+  "description": "Centralized multi-store Shopify activity and audit log (prototype)",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "setup": "node scripts/init-env.js",
+    "start": "node --env-file=.env src/server.js",
+    "store:connect": "node --env-file=.env scripts/connect-store.js",
+    "deploy:simulate": "node --env-file=.env scripts/simulate-deploy.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "zod": "^3.25.0"
+  }
+}
