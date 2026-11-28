@@ -1,0 +1,14 @@
+# secrets
+.env
+*.env.local
+
+# dependencies / runtime data
+node_modules/
+backend/data/*.db*
+audit/data/*.db*
+
+# Dawn working copy used only for local preview (our files live in frontend/)
+_dawn/
+
+.DS_Store
+Thumbs.db

@@ -1,0 +1,44 @@
+{%- comment -%}
+  Collection card.
+
+  Accepts:
+  - collection {Object}
+  - sizes {String}
+  - loading {String}
+  - show_description {Boolean}
+
+  Metafield used (optional): collection.metafields.custom.tagline
+  (single line text). Preferred over the long HTML description when present.
+  collection.featured_image falls back to the first product image if the
+  collection has no image of its own.
+{%- endcomment -%}
+{%- liquid
+  assign image = collection.featured_image
+  assign alt = image.alt | default: collection.title
+  assign tagline = collection.metafields.custom.tagline.value
+  if tagline != blank
+    assign description = tagline
+  else
+    assign description = collection.description | strip_html | truncatewords: 18
+  endif
+-%}
+<article class="mpl-card mpl-card--collection">
+  {%- render 'mpl-card-media', image: image, alt: alt, sizes: sizes, loading: loading, placeholder: 'collection-1' -%}
+
+  <div class="mpl-card__body">
+    <h3 class="mpl-card__title">
+      <a class="mpl-card__link" href="{{ collection.url }}">{{ collection.title | escape }}</a>
+    </h3>
+
+    {%- if show_description and description != blank -%}
+      <p class="mpl-card__text">{{ description | escape }}</p>
+    {%- endif -%}
+
+    {%- if collection.products_count > 0 -%}
+      <p class="mpl-card__meta">
+        {{ collection.products_count }}
+        {% if collection.products_count == 1 %}product{% else %}products{% endif %}
+      </p>
+    {%- endif -%}
+  </div>
+</article>

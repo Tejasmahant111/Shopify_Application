@@ -1,0 +1,37 @@
+{%- comment -%}
+  Page card. Rendered from a "Page" block of the Multipurpose listing.
+
+  Accepts:
+  - block {Object} block with settings.page, settings.image, settings.excerpt
+  - sizes {String}
+  - loading {String}
+  - show_description {Boolean}
+
+  Shopify pages have no native featured image, so the image is resolved as:
+    1. the block's image_picker (can be connected to a dynamic source)
+    2. page metafield custom.featured_image (file reference, image)
+    3. placeholder
+{%- endcomment -%}
+{%- liquid
+  assign page_obj = block.settings.page
+  assign image = block.settings.image | default: page_obj.metafields.custom.featured_image.value
+  assign alt = image.alt | default: page_obj.title
+  if block.settings.excerpt != blank
+    assign excerpt = block.settings.excerpt
+  else
+    assign excerpt = page_obj.content | strip_html | truncatewords: 22
+  endif
+-%}
+<article class="mpl-card mpl-card--page">
+  {%- render 'mpl-card-media', image: image, alt: alt, sizes: sizes, loading: loading, placeholder: 'lifestyle-2' -%}
+
+  <div class="mpl-card__body">
+    <h3 class="mpl-card__title">
+      <a class="mpl-card__link" href="{{ page_obj.url }}">{{ page_obj.title | escape }}</a>
+    </h3>
+
+    {%- if show_description and excerpt != blank -%}
+      <p class="mpl-card__text">{{ excerpt | escape }}</p>
+    {%- endif -%}
+  </div>
+</article>

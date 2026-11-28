@@ -1,0 +1,41 @@
+{%- comment -%}
+  Card media for the Multipurpose listing section.
+
+  Accepts:
+  - image {Object} image / media_image drop, may be blank
+  - alt {String} alt text (defaults to image.alt)
+  - sizes {String} sizes attribute for responsive delivery
+  - loading {String} 'lazy' (default) or 'eager'
+  - placeholder {String} placeholder_svg_tag name used when image is blank
+
+  Responsive delivery: the Shopify CDN resizes on the fly; `widths` produces a
+  srcset and `sizes` lets the browser pick the smallest adequate file.
+  width/height attributes are emitted by image_tag to avoid layout shift.
+{%- endcomment -%}
+<div class="mpl-card__media">
+  {%- if image != blank -%}
+    {%- liquid
+      assign alt_text = alt | default: image.alt
+      assign load = loading | default: 'lazy'
+      assign priority = 'auto'
+      if load == 'eager'
+        assign priority = 'high'
+      endif
+    -%}
+    {{
+      image
+      | image_url: width: 1200
+      | image_tag:
+        loading: load,
+        fetchpriority: priority,
+        widths: '240, 360, 480, 640, 800, 1000, 1200',
+        sizes: sizes,
+        alt: alt_text,
+        class: 'mpl-card__img'
+    }}
+  {%- else -%}
+    <div class="mpl-card__placeholder" aria-hidden="true">
+      {{ placeholder | default: 'image' | placeholder_svg_tag: 'mpl-card__placeholder-svg' }}
+    </div>
+  {%- endif -%}
+</div>

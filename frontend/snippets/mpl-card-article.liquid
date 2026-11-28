@@ -1,0 +1,31 @@
+{%- comment -%}
+  Blog article card.
+
+  Accepts:
+  - article {Object}
+  - sizes {String}
+  - loading {String}
+  - show_description {Boolean}
+{%- endcomment -%}
+{%- liquid
+  assign image = article.image
+  assign alt = image.alt | default: article.title
+  assign excerpt = article.excerpt | default: article.content | strip_html | truncatewords: 22
+-%}
+<article class="mpl-card mpl-card--article">
+  {%- render 'mpl-card-media', image: image, alt: alt, sizes: sizes, loading: loading, placeholder: 'lifestyle-1' -%}
+
+  <div class="mpl-card__body">
+    {%- if article.published_at != blank -%}
+      <p class="mpl-card__eyebrow">{{ article.published_at | time_tag: '%b %d, %Y' }}</p>
+    {%- endif -%}
+
+    <h3 class="mpl-card__title">
+      <a class="mpl-card__link" href="{{ article.url }}">{{ article.title | escape }}</a>
+    </h3>
+
+    {%- if show_description and excerpt != blank -%}
+      <p class="mpl-card__text">{{ excerpt | escape }}</p>
+    {%- endif -%}
+  </div>
+</article>

@@ -1,0 +1,62 @@
+{%- comment -%}
+  Product card.
+
+  Accepts:
+  - product {Object}
+  - sizes {String}
+  - loading {String}
+  - show_description {Boolean}
+
+  Metafield used (optional): product.metafields.custom.highlight
+  (single line text), shown as a short attribute line under the title.
+{%- endcomment -%}
+{%- liquid
+  assign image = product.featured_media.preview_image
+  assign alt = image.alt | default: product.title
+  assign highlight = product.metafields.custom.highlight.value
+
+  assign on_sale = false
+  if product.compare_at_price > product.price
+    assign on_sale = true
+  endif
+-%}
+<article class="mpl-card mpl-card--product">
+  {%- render 'mpl-card-media', image: image, alt: alt, sizes: sizes, loading: loading, placeholder: 'product-1' -%}
+
+  {%- if product.available == false -%}
+    <span class="mpl-card__badge mpl-card__badge--muted">Sold out</span>
+  {%- elsif on_sale -%}
+    <span class="mpl-card__badge">Sale</span>
+  {%- endif -%}
+
+  <div class="mpl-card__body">
+    {%- if product.vendor != blank -%}
+      <p class="mpl-card__eyebrow">{{ product.vendor | escape }}</p>
+    {%- endif -%}
+
+    <h3 class="mpl-card__title">
+      <a class="mpl-card__link" href="{{ product.url }}">{{ product.title | escape }}</a>
+    </h3>
+
+    {%- if show_description and highlight != blank -%}
+      <p class="mpl-card__meta">{{ highlight | escape }}</p>
+    {%- endif -%}
+
+    <div class="mpl-card__price">
+      {%- if on_sale -%}
+        <span class="mpl-visually-hidden">Sale price</span>
+        <span class="mpl-card__price-current mpl-card__price-current--sale">
+          {%- if product.price_varies %}From {% endif -%}
+          {{- product.price | money -}}
+        </span>
+        <span class="mpl-visually-hidden">Regular price</span>
+        <s class="mpl-card__price-compare">{{ product.compare_at_price | money }}</s>
+      {%- else -%}
+        <span class="mpl-card__price-current">
+          {%- if product.price_varies %}From {% endif -%}
+          {{- product.price | money -}}
+        </span>
+      {%- endif -%}
+    </div>
+  </div>
+</article>
